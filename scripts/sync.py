@@ -38,6 +38,7 @@ OPEN = 2027
 TAG = f"remix contest {OPEN}"
 # archive.org holds no entry collection for 2021 or 2022.
 PAST = [2026, 2025, 2024, 2023]
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 SAFE_ID = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,200}$")
 # Smaller derivatives first: they start faster and are enough for a web player.
 FORMATS = ["h.264 720P", "h.264 IA", "h.264"]
@@ -263,6 +264,9 @@ def public_facts(state: dict, awards: dict) -> dict:
             continue
         film = known["film"]
         films[identifier] = {k: film[k] for k in ("year", "title", "creator", "description", "date", "runtime", "frames", "license", "sources")}
+        # Some makers put their own address in a name or note. It stays on archive.org.
+        films[identifier]["creator"] = EMAIL.sub("", film["creator"]).strip()
+        films[identifier]["description"] = EMAIL.sub("[address on archive.org]", film["description"])
         linked.update(film["sources"])
     winners = {}
     for year, contest in awards.items():

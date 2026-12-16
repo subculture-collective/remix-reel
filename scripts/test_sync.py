@@ -145,6 +145,9 @@ class Plan(unittest.TestCase):
         facts = sync.public_facts(state, {"2026": {"source": "https://x", "films": [["other", "First place"], ["film", "Finalist"]]}})
         self.assertEqual((facts["films"]["film"]["award"], facts["films"]["film"]["rank"]), ("Finalist", 1))
         self.assertEqual(facts["sources"], {"known": {"title": "T"}})
+        film.update(creator="me@mail.example.com", description="Write to a.b+c@example.org.")
+        masked = sync.public_facts(state, {})["films"]["film"]
+        self.assertEqual((masked["creator"], masked["description"]), ("", "Write to [address on archive.org]."))
         tags = sync.head("film", film)
         self.assertNotIn("<b>", tags)
         self.assertIn("a%20b_000030.jpg", tags)

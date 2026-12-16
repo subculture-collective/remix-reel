@@ -128,7 +128,7 @@ footer { display: grid; grid-template-columns: minmax(0, 34rem) auto auto; justi
 footer p { color: var(--soft); }
 footer p + p { margin-top: .6rem; }
 footer h2 { font: 600 .9375rem/1.5 var(--body); }
-footer a { display: inline-grid; align-items: center; min-height: 2.75rem; }
+footer li a { display: inline-grid; align-items: center; min-height: 2.75rem; }
 .screening footer { border-color: var(--rule-dark); }
 .screening footer p { color: var(--dim); }
 

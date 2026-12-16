@@ -1,6 +1,6 @@
 import { OPEN_YEAR } from './films';
 
-const STUDIO: [string, string][] = [['SUBCULT', 'https://subcult.tv'], ['Our other projects', 'https://subcult.tv/products'], ['Contact', 'https://subcult.tv/contact'], ['Support SUBCULT', 'https://subcult.tv/support']];
+const STUDIO: [string, string][] = [['SUBCULT', 'https://subcult.tv'], ['Our other projects', 'https://subcult.tv/products'], ['Contact', 'https://subcult.tv/contact'], ['Support us on Patreon', 'https://www.patreon.com/subcult']];
 const SOCIALS: [string, string][] = [['Instagram', 'https://www.instagram.com/subcult.tv/'], ['Bluesky', 'https://bsky.app/profile/subcult.tv'], ['X', 'https://x.com/subcult_tv']];
 
 const Links = ({ name, links }: { name: string; links: [string, string][] }) => <nav aria-label={name}>
@@ -16,7 +16,7 @@ export function Support() {
   return <section className="support">
     <h2>Remix Reel is made by SUBCULT</h2>
     <p>We’re a small studio, and we pay for the server and the time. If you’d like to help with that, support goes to SUBCULT. It doesn’t go to the filmmakers, the contest or the Internet Archive, and it doesn’t affect which films are here.</p>
-    <a className="button" href="https://subcult.tv/support">Support SUBCULT</a>
+    <a className="button" href="https://www.patreon.com/subcult">Support SUBCULT on Patreon</a>
   </section>;
 }
 
@@ -25,6 +25,7 @@ export default function Footer() {
     <div>
       <p>An independent showcase, not run or endorsed by the Internet Archive. Films stream from archive.org and belong to their makers.</p>
       <p>A film leaves this site when its maker removes it from archive.org, or removes its contest tag. Years before {OPEN_YEAR} list the entries archive.org collected.</p>
+      <p>Each film keeps the license its maker chose. If none is shown, ask the maker before you reuse it. For a correction or removal, <a href="https://subcult.tv/contact">contact SUBCULT</a> with the film’s link.</p>
     </div>
     <Links name="Made by SUBCULT" links={STUDIO} />
     <Links name="Follow SUBCULT" links={SOCIALS} />

@@ -1,0 +1,21 @@
+# Public deployment on Almaz. scripts/compose.sh adds this when runtime/public exists.
+services:
+  core:
+    environment:
+      # Serve only films approved with sync.py --public.
+      ARKHIV_PUBLIC: "1"
+  web:
+    ports: !reset []
+    networks:
+      default: {}
+      # The shared edge network; Caddy reaches the site here by name.
+      projects:
+        aliases: [remix-reel-web]
+networks:
+  default:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.254.90.0/24
+  projects:
+    external: true

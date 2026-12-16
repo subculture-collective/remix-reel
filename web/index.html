@@ -4,9 +4,19 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="theme-color" content="#d5e0e4"/>
-  <meta name="description" content="Watch the short films entered in the Internet Archive's 2027 Public Domain Film Contest, with the older works each one was made from."/>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <!--# if expr="$film" -->
+  <!--# include virtual="/data/head/$film.html" -->
+  <!--# else -->
   <title>Remix Reel</title>
+  <meta name="description" content="Watch the short films entered in the Internet Archive’s public domain film contests since 2023, with the older works each one was made from."/>
+  <meta property="og:title" content="Remix Reel"/>
+  <meta property="og:description" content="Short films cut from old ones: every entry in the Internet Archive’s public domain film contests since 2023."/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:url" content="https://remix-reel.subcult.tv/"/>
+  <meta property="og:image" content="https://remix-reel.subcult.tv/card.png"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <!--# endif -->
 </head>
 <body><div id="root"><noscript><h1>Remix Reel</h1><p>This site needs JavaScript. The films are also on <a href="https://archive.org/search?query=subject%3A%22remix+contest+2027%22">archive.org</a>.</p></noscript></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

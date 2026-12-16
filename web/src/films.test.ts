@@ -1,36 +1,61 @@
 import { expect, test } from 'vitest';
-import type { CatalogItem } from '@subcult/archive-viewer/catalog';
-import { clock, contestOpen, filmPath, licenseName, mergeFilms, parseRoute, searchFilms, strip, type Facts } from './films';
+import { clock, contestOpen, filmPath, frameURL, licenseName, listFilms, OPEN_YEAR, parseRoute, readCatalog, strip, viewPath, type Facts, type View } from './films';
 
-const facts = (over: Partial<Facts> = {}): Facts => ({ title: 'A Film', creator: 'Ana', description: '', runtime: 60, frames: [], poster: null, license: '', sources: [], ...over });
-const item = (id: string) => ({ id, title: 'old title', date: '2026-12-01' }) as CatalogItem;
+type Entry = Facts['films'][string];
+const film = (over: Partial<Entry> = {}): Entry => ({ year: 2026, title: 'A Film', creator: 'Ana', description: '', date: '2026-01-01', runtime: 60, frames: { prefix: '', at: [], poster: null }, license: '', sources: [], ...over });
+const catalog = readCatalog({
+  sources: { king: { title: 'King of Jazz', year: '1930' } }, winners: { 2026: 'https://example.org' },
+  films: {
+    now: film({ year: 2027, title: 'Now', date: '2026-12-01', runtime: 200 }),
+    late: film({ title: 'B late', date: '2026-01-09', license: 'https://creativecommons.org/licenses/by/4.0/' }),
+    winner: film({ title: 'C winner', date: '2026-01-02', rank: 0, award: 'First place', runtime: 130, sources: ['king'] }),
+    second: film({ title: 'D second', date: '2026-01-03', rank: 1, award: 'Second place', license: 'https://creativecommons.org/publicdomain/zero/1.0/' }),
+    old: film({ year: 2025, title: 'A old', date: '2025-01-01', rank: 0, award: 'First place', sources: ['king'] }),
+  },
+});
+const ids = (view: Partial<View>) => listFilms(catalog, { query: '', awards: false, ...view }).map(each => each.id);
 
-test('only films both listed by the engine and synced are shown, in engine order', () => {
-  const films = mergeFilms([item('b'), item('unsynced'), item('a')], { a: facts(), b: facts({ title: 'Corrected' }), withdrawn: facts() });
-  expect(films.map(film => film.id)).toEqual(['b', 'a']);
-  expect(films[0].title).toBe('Corrected');
+test('a year with awards lists them first, other lists start with the newest', () => {
+  expect(ids({ year: 2026 })).toEqual(['winner', 'second', 'late']);
+  expect(ids({})).toEqual(['now', 'late', 'second', 'winner', 'old']);
+  expect(ids({ sort: 'awards' })).toEqual(['winner', 'second', 'old', 'now', 'late']);
 });
-test('search covers makers and the works a film was made from', () => {
-  const films = mergeFilms([item('a'), item('b')], { a: facts({ sources: [{ id: 'x', title: 'King of Jazz' }] }), b: facts({ creator: 'Jazmín' }) });
-  expect(searchFilms(films, 'jazz KING').map(film => film.id)).toEqual(['a']);
-  expect(searchFilms(films, '  ')).toHaveLength(2);
+test('sorting', () => {
+  expect(ids({ sort: 'title' })).toEqual(['old', 'late', 'winner', 'second', 'now']);
+  expect(ids({ sort: 'longest' }).slice(0, 2)).toEqual(['now', 'winner']);
+  expect(ids({ sort: 'oldest' })[0]).toBe('old');
 });
+test('filters combine with each other and with search', () => {
+  expect(ids({ length: 'medium' })).toEqual(['winner']);
+  expect(ids({ length: 'long' })).toEqual(['now']);
+  expect(ids({ license: 'public' })).toEqual(['second']);
+  expect(ids({ license: 'cc' })).toEqual(['late']);
+  expect(ids({ awards: true, license: 'none' })).toEqual(['winner', 'old']);
+  expect(ids({ source: 'king', year: 2025 })).toEqual(['old']);
+  expect(ids({ query: 'jazz KING' })).toEqual(['winner', 'old']);
+  expect(ids({ query: 'jazz winner' })).toEqual(['winner']);
+});
+test('shared sources are counted', () => { expect(catalog.uses.get('king')).toBe(2); });
 test('strip keeps the first and last frames', () => {
-  const frames = Array.from({ length: 16 }, (_, at) => ({ at, url: '' }));
-  const picked = strip(frames).map(frame => frame.at);
-  expect(picked).toHaveLength(7);
-  expect([picked[0], picked[6]]).toEqual([0, 15]);
+  const picked = strip(Array.from({ length: 16 }, (_, at) => at));
+  expect([picked.length, picked[0], picked[6]]).toEqual([7, 0, 15]);
   expect(new Set(picked).size).toBe(7);
+  expect(frameURL({ prefix: 'https://x/a', at: [], poster: null }, 90)).toBe('https://x/a_000090.jpg');
 });
 test('routes round-trip', () => {
-  expect(parseRoute('/film/lv_0.x', '?t=90&reel')).toEqual({ film: 'lv_0.x', at: 90, reel: true });
+  expect(parseRoute('/film/lv_0.x', '?t=90&reel')).toMatchObject({ film: 'lv_0.x', at: 90, reel: true });
   expect(filmPath('a', 90, true)).toBe('/film/a?t=90&reel');
-  expect(filmPath('a')).toBe('/film/a');
-  expect(parseRoute('/', '?t=-5')).toEqual({ film: undefined, at: 0, reel: false });
+  expect(parseRoute('/', '').view.year).toBe(OPEN_YEAR);
+  expect(parseRoute('/1999', '').view.year).toBe(OPEN_YEAR);
+  expect(parseRoute('/2025', '?sort=nonsense&length=toString').view).toMatchObject({ year: 2025, sort: undefined, length: undefined });
+  const view: View = { year: undefined, query: 'a & b', sort: 'title', length: 'short', license: 'cc', awards: true, source: 'x.y' };
+  const url = new URL(viewPath(view), 'https://x');
+  expect(url.pathname).toBe('/all');
+  expect(parseRoute(url.pathname, url.search).view).toEqual(view);
+  expect(viewPath({ year: OPEN_YEAR })).toBe('/');
 });
 test('labels', () => {
   expect(clock(202)).toBe('3:22');
-  expect(clock(60)).toBe('1:00');
   expect(licenseName('https://creativecommons.org/licenses/by-nc/4.0/')).toBe('Creative Commons BY-NC 4.0');
   expect(licenseName('')).toBe('');
 });

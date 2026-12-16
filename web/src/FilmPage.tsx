@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { clock, filmPath, itemURL, licenseName, resolveVideo, type Film } from './films';
+import { clock, filmPath, frameURL, itemURL, licenseName, resolveVideo, viewPath, type Catalog, type Film } from './films';
 import { go, Link } from './Link';
 
 function Notes({ text }: { text: string }) {
@@ -9,7 +9,7 @@ function Notes({ text }: { text: string }) {
     {long && <button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show all notes'}</button>}</>;
 }
 
-export default function FilmPage({ films, film, at, reel }: { films: Film[]; film: Film; at: number; reel: boolean }) {
+export default function FilmPage({ catalog, films, film, at, reel, back }: { catalog: Catalog; films: Film[]; film: Film; at: number; reel: boolean; back?: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [source, setSource] = useState<{ id: string; url?: string; failed?: boolean }>({ id: '' });
   const position = films.indexOf(film);
@@ -38,33 +38,39 @@ export default function FilmPage({ films, film, at, reel }: { films: Film[]; fil
     return () => element.removeEventListener('loadedmetadata', start);
   }, [current?.url, at]);
 
-  const poster = film.frames.find(frame => frame.at === film.poster)?.url;
+  const { frames } = film;
   const license = licenseName(film.license);
   return <main className="screening">
-    <nav aria-label="Site"><Link className="wordmark" href="/">Remix Reel</Link>
-      {reel && <p>Playing all: film {position + 1} of {films.length}. <button onClick={() => go(filmPath(film.id), true)}>Stop after this one</button></p>}
+    <nav aria-label="Site"><Link className="wordmark" href={back ?? viewPath({ year: film.year })}>Remix Reel</Link>
+      {reel && <p>Playing film {position + 1} of {films.length}. <button onClick={() => go(filmPath(film.id), true)}>Stop after this one</button></p>}
     </nav>
     <div className="screen">
-      <video ref={video} src={current?.url} poster={poster} controls playsInline preload="metadata" aria-label={film.title}
+      <video ref={video} src={current?.url} poster={frames.poster === null ? undefined : frameURL(frames, frames.poster)} controls playsInline preload="metadata" aria-label={film.title}
         onEnded={() => { if (reel && next) go(filmPath(next.id, 0, true)); }}
         onError={() => { if (current?.url) setSource({ id: film.id, failed: true }); }} />
       {current?.failed && <p role="alert">This film did not load. <a href={itemURL(film.id)}>Watch it on archive.org</a></p>}
     </div>
-    {film.frames.length > 0 && <div className="jump" role="group" aria-label="Jump to a moment">
-      {film.frames.map(frame => <button key={frame.at} className="frame" aria-label={`Play from ${clock(frame.at)}`} onClick={() => {
+    {frames.at.length > 0 && <div className="jump" role="group" aria-label="Jump to a moment">
+      {frames.at.map(moment => <button key={moment} className="frame" aria-label={`Play from ${clock(moment)}`} onClick={() => {
         const element = video.current;
-        if (element && current?.url) { element.currentTime = frame.at; void element.play().catch(() => undefined); }
-      }}><img src={frame.url} alt="" onError={event => { event.currentTarget.hidden = true; }} /><span aria-hidden="true">{clock(frame.at)}</span></button>)}
+        if (element && current?.url) { element.currentTime = moment; void element.play().catch(() => undefined); }
+      }}><img src={frameURL(frames, moment)} alt="" onError={event => { event.currentTarget.hidden = true; }} /><span aria-hidden="true">{clock(moment)}</span></button>)}
     </div>}
     <div className="details">
       <section>
         <h1>{film.title}</h1>
         <p className="maker">{film.creator || 'Maker not named'}</p>
+        <p className="entry">{film.award ? `${film.award}, ` : 'Entered in the '}<Link href={viewPath({ year: film.year })}>{film.year} contest</Link></p>
         {film.description ? <Notes key={film.id} text={film.description} /> : <p>The maker left no notes.</p>}
       </section>
       <aside>
         <h2>Made from</h2>
-        {film.sources.length ? <><ul className="sources">{film.sources.map(item => <li key={item.id}><a href={itemURL(item.id)}>{item.title || item.id}</a>{item.year && <span>{item.year}</span>}</li>)}</ul>
+        {film.sources.length ? <><ul className="sources">{film.sources.map(id => {
+          const source = catalog.sources[id];
+          const others = (catalog.uses.get(id) ?? 1) - 1;
+          return <li key={id}><a href={itemURL(id)}>{source?.title || id}</a>{source?.year && <span>{source.year}</span>}
+            {others > 0 && <Link className="shared" href={viewPath({ source: id })}>{others === 1 ? '1 other film links to this' : `${others} other films link to this`}</Link>}</li>;
+        })}</ul>
           <p className="aside-note">These are the archive.org items linked in the maker’s notes, with the dates on their records.</p></>
           : <p>The maker’s notes link no archive.org items.</p>}
         <dl>

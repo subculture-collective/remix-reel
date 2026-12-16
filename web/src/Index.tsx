@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clock, CONTEST_URL, contestOpen, filmPath, frameURL, LENGTHS, LICENSES, listFilms, narrowed, OPEN_YEAR, PAST_YEARS, SORTS, strip, usualSort, viewPath, type Catalog, type Film, type View } from './films';
 import { go, Link } from './Link';
 
@@ -12,7 +12,7 @@ function Row({ film, showYear }: { film: Film; showYear: boolean }) {
       <p className="runtime">{clock(film.runtime)}{showYear && `, ${film.year} contest`}</p>
       {film.award && <p className="award">{film.award}</p>}
     </div>
-    <div className="strip">
+    <div className="strip" style={{ '--frames': Math.min(7, film.frames.at.length) || 7 } as CSSProperties}>
       {strip(film.frames.at).map(at => <Link key={at} className="frame" href={filmPath(film.id, at)} aria-label={`Play ${film.title} from ${clock(at)}`}>
         <img src={frameURL(film.frames, at)} alt="" loading="lazy" decoding="async" onError={hideBroken} />
         <span aria-hidden="true">{clock(at)}</span>
@@ -33,7 +33,7 @@ function PastYear({ catalog, year }: { catalog: Catalog; year: number }) {
       <p>{films.length} films</p>
       {first && <p>First place: {first.title}{first.creator && `, ${first.creator}`}</p>}
     </div>
-    <div className="strip">
+    <div className="strip" style={{ '--frames': 7 } as CSSProperties}>
       {films.filter(film => film.frames.poster !== null).slice(0, 7).map(film => <Link key={film.id} className="frame" href={filmPath(film.id)} aria-label={`Play ${film.title}`}>
         <img src={frameURL(film.frames, film.frames.poster!)} alt="" loading="lazy" decoding="async" onError={hideBroken} />
         <span aria-hidden="true">{film.title}</span>
@@ -103,7 +103,7 @@ export default function Index({ catalog, view }: { catalog: Catalog; view: View 
     </div>
     {view.source && <p className="source-filter">Films that link to “{catalog.sources[view.source]?.title || view.source}” in their notes. <Link href={viewPath({ ...view, source: undefined })}>Remove</Link></p>}
     <div className="result">
-      <button disabled={!found.length} onClick={() => go(filmPath(found[0].id, 0, true))}>{narrow ? `Play these ${found.length}` : `Play all ${all.length} films`}</button>
+      {found.length > 0 && <button onClick={() => go(filmPath(found[0].id, 0, true))}>{narrow ? `Play ${found.length === 1 ? 'this film' : `these ${found.length}`}` : `Play all ${all.length} films`}</button>}
       <p role="status">{narrow ? `${found.length} of ${all.length} films.` : 'Pick a frame to start there.'}</p>
       {narrow && <Link href={clear}>Clear</Link>}
       {elsewhere > 0 && <Link href={viewPath({ ...view, year: undefined })}>{elsewhere} more in other years</Link>}

@@ -64,3 +64,7 @@ public deployment.
 GPL-3.0-only, like the engine and viewer package. The films, their frames and
 their notes belong to their makers. League Gothic and Libre Franklin are under
 the SIL Open Font License.
+
+`web/public/card.png` shows frames from five entries that carry a CC0 or Public
+Domain Mark license: `the_cameramen`, `hoffmanns-honeymoon-1`,
+`teresita-navidad-remix-contest-2027`, `the-archive-boogie` and `king-in-yellow`.

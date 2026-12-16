@@ -267,9 +267,11 @@ def public_facts(state: dict, awards: dict) -> dict:
     winners = {}
     for year, contest in awards.items():
         winners[year] = contest["source"]
-        for rank, (identifier, award) in enumerate(contest["films"]):
+        for rank, (identifier, award, *maker) in enumerate(contest["films"]):
             if identifier in films:
                 films[identifier].update(award=award, rank=rank)
+                # The announcement's credit, for an item whose record names no maker.
+                films[identifier]["creator"] = films[identifier]["creator"] or "".join(maker)
     return {"films": films, "winners": winners, "sources": {s: state["sources"][s] for s in sorted(linked) if state["sources"].get(s)}}
 
 

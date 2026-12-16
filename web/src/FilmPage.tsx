@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { clock, filmPath, frameURL, itemURL, licenseName, resolveVideo, viewPath, type Catalog, type Film } from './films';
+import Footer, { Wordmark } from './Footer';
 import { go, Link } from './Link';
 
 function Notes({ text }: { text: string }) {
@@ -41,7 +42,7 @@ export default function FilmPage({ catalog, films, film, at, reel, back }: { cat
   const { frames } = film;
   const license = licenseName(film.license);
   return <main className="screening">
-    <nav aria-label="Site"><Link className="wordmark" href={back ?? viewPath({ year: film.year })}>Remix Reel</Link>
+    <nav aria-label="Site"><Link className="wordmark" href={back ?? viewPath({ year: film.year })}><Wordmark /></Link>
       {reel && <p>Playing film {position + 1} of {films.length}. <button onClick={() => go(filmPath(film.id), true)}>Stop after this one</button></p>}
     </nav>
     <div className="screen">
@@ -60,7 +61,7 @@ export default function FilmPage({ catalog, films, film, at, reel, back }: { cat
       <section>
         <h1>{film.title}</h1>
         <p className="maker">{film.creator || 'Maker not named'}</p>
-        <p className="entry">{film.award ? `${film.award}, ` : 'Entered in the '}<Link href={viewPath({ year: film.year })}>{film.year} contest</Link></p>
+        <p className="entry">{film.award ? `${film.award}, ` : 'Entered in the '}<Link className="year-tag" data-year={film.year} href={viewPath({ year: film.year })}>{film.year} contest</Link></p>
         {film.description ? <Notes key={film.id} text={film.description} /> : <p>The maker left no notes.</p>}
       </section>
       <aside>
@@ -85,5 +86,6 @@ export default function FilmPage({ catalog, films, film, at, reel, back }: { cat
       {previous && <Link href={filmPath(previous.id)}><span>Previous</span>{previous.title}</Link>}
       {next && <Link className="next" href={filmPath(next.id)}><span>Next</span>{next.title}</Link>}
     </nav>
+    <Footer />
   </main>;
 }

@@ -5,7 +5,8 @@ contests since 2023, with links to the older works each one was made from:
 <https://remix-reel.subcult.tv>.
 
 Every film appears as a strip of its own frames; pick a frame to start there, or
-play a list of films in a row. Search covers titles, makers, notes and source
+play a list of films in a row. The open contest is listed in a random order, new on
+each page load, until its winners are announced. Search covers titles, makers, notes and source
 films. This is an independent showcase, not run or endorsed by the Internet
 Archive. Films stream from archive.org and are never copied.
 

@@ -33,7 +33,7 @@ export async function resolveVideo(film: Film, signal: AbortSignal): Promise<str
   return representationURL(await catalogRequest<RepresentationTransport>(`${path}/resolve?collection=${COLLECTION}`, signal), 'play');
 }
 
-export const SORTS = { awards: 'Winners first', newest: 'Newest', oldest: 'Oldest', title: 'Title', shortest: 'Shortest', longest: 'Longest' };
+export const SORTS = { awards: 'Winners first', random: 'Random', newest: 'Newest', oldest: 'Oldest', title: 'Title', shortest: 'Shortest', longest: 'Longest' };
 export const LENGTHS = { short: 'Under 2 minutes', medium: '2 to 3 minutes', long: '3 minutes and up' };
 export const LICENSES = { public: 'Public domain or CC0', cc: 'Creative Commons', none: 'None stated' };
 export type Sort = keyof typeof SORTS;
@@ -42,7 +42,9 @@ export type Sort = keyof typeof SORTS;
 export type View = { year?: number; query: string; sort?: Sort; length?: keyof typeof LENGTHS; license?: keyof typeof LICENSES; awards: boolean; source?: string };
 
 export function usualSort(view: View, catalog: Catalog): Sort {
-  return view.year && catalog.winners[view.year] ? 'awards' : 'newest';
+  if (view.year && catalog.winners[view.year]) return 'awards';
+  // No entry in the undecided contest gets a better place than another.
+  return view.year === OPEN_YEAR ? 'random' : 'newest';
 }
 export function narrowed(view: View): boolean {
   return Boolean(view.query.trim() || view.length || view.license || view.awards || view.source);
@@ -52,9 +54,15 @@ const lengthOf = (film: Film) => film.runtime < 120 ? 'short' : film.runtime < 1
 const licenseOf = (film: Film) => !film.license ? 'none' : film.license.includes('/publicdomain/') ? 'public' : 'cc';
 const collator = new Intl.Collator('en', { numeric: true, ignorePunctuation: true });
 const newest = (a: Film, b: Film) => b.date.localeCompare(a.date) || collator.compare(a.title, b.title);
+// Drawn once per page load, so the order holds while someone filters, opens a film or plays the list.
+const draws = new Map<string, number>();
+const draw = ({ id }: Film) => {
+  if (!draws.has(id)) draws.set(id, Math.random());
+  return draws.get(id)!;
+};
 const ORDERS: Record<Sort, (a: Film, b: Film) => number> = {
   awards: (a, b) => a.rank === undefined || b.rank === undefined ? Number(b.rank !== undefined) - Number(a.rank !== undefined) || newest(a, b) : b.year - a.year || a.rank - b.rank,
-  newest, oldest: (a, b) => newest(b, a), title: (a, b) => collator.compare(a.title, b.title),
+  random: (a, b) => draw(a) - draw(b), newest, oldest: (a, b) => newest(b, a), title: (a, b) => collator.compare(a.title, b.title),
   shortest: (a, b) => a.runtime - b.runtime || newest(a, b), longest: (a, b) => b.runtime - a.runtime || newest(a, b),
 };
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { clock, contestOpen, filmPath, frameURL, licenseName, listFilms, OPEN_YEAR, parseRoute, readCatalog, strip, viewPath, type Facts, type View } from './films';
+import { clock, contestOpen, filmPath, frameURL, licenseName, listFilms, OPEN_YEAR, parseRoute, readCatalog, strip, usualSort, viewPath, type Facts, type View } from './films';
 
 type Entry = Facts['films'][string];
 const film = (over: Partial<Entry> = {}): Entry => ({ year: 2026, title: 'A Film', creator: 'Ana', description: '', date: '2026-01-01', runtime: 60, frames: { prefix: '', at: [], poster: null }, license: '', sources: [], ...over });
@@ -19,6 +19,17 @@ test('a year with awards lists them first, other lists start with the newest', (
   expect(ids({ year: 2026 })).toEqual(['winner', 'second', 'late']);
   expect(ids({})).toEqual(['now', 'late', 'second', 'winner', 'old']);
   expect(ids({ sort: 'awards' })).toEqual(['winner', 'second', 'old', 'now', 'late']);
+});
+test('the open contest is shuffled until it has winners, and the order holds', () => {
+  const open: View = { year: OPEN_YEAR, query: '', awards: false };
+  expect(usualSort(open, catalog)).toBe('random');
+  expect(usualSort(open, { ...catalog, winners: { [OPEN_YEAR]: 'https://example.org' } })).toBe('awards');
+  expect(usualSort({ ...open, year: undefined }, catalog)).toBe('newest');
+  const many = readCatalog({ sources: {}, winners: {}, films: Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`f${i}`, film({ year: OPEN_YEAR, runtime: i % 2 ? 60 : 200 })])) });
+  const order = listFilms(many, open);
+  expect(order).not.toEqual(many.films);
+  expect(listFilms(many, open)).toEqual(order);
+  expect(listFilms(many, { ...open, length: 'short' })).toEqual(order.filter(each => each.runtime === 60));
 });
 test('sorting', () => {
   expect(ids({ sort: 'title' })).toEqual(['old', 'late', 'winner', 'second', 'now']);

@@ -121,6 +121,8 @@ footer a { display: inline-grid; align-items: center; min-height: 2.75rem; }
 .screening footer p { color: var(--dim); }
 
 .screening { min-height: 100vh; padding: 1rem var(--edge) 3rem; background: var(--dark); color: var(--lit); }
+/* The red outline is under 3:1 on this ground. */
+.screening :focus-visible { outline-color: #fff; }
 .screening > nav:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 2rem; min-height: 2.75rem; }
 .wordmark { font: 400 2rem/1 var(--title); text-transform: uppercase; text-decoration: none; }
 .screening button:not(.frame) { background: none; color: inherit; padding: .5rem 0; text-decoration: underline; font-weight: 400; }

@@ -6,6 +6,8 @@ RUN pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm build
 FROM nginx:1.31-alpine
+ARG REVISION=unknown
+LABEL org.opencontainers.image.revision=$REVISION org.opencontainers.image.source=https://github.com/subculture-collective/remix-reel
 COPY --from=frontend /src/web/dist /usr/share/nginx/html
 COPY deploy/frontend-nginx.conf /etc/nginx/nginx.conf
 USER 101:101

@@ -1,0 +1,10 @@
+[Unit]
+Description=Remix Reel: hourly deploy and sync
+
+[Timer]
+OnCalendar=*:12
+RandomizedDelaySec=3min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

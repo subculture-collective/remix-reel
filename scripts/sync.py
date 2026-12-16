@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
 """Bring the engine catalog in line with the contest entries on archive.org.
 
-Finds items carrying the contest's subject tag, keeps each item's complete
-metadata response in the engine, reviews its MP4 for streaming from archive.org,
-and writes data/films.json: the display facts the engine's catalog does not
-carry (runtime, frames, license, linked sources). It never downloads video.
+Finds the entries of every contest year, keeps each item's complete metadata
+response in the engine, reviews its MP4 for streaming from archive.org, and
+writes what the browser needs: data/films.json, data/sitemap.xml and one set of
+link-preview tags per film in data/head/. It never downloads video.
 
-A film leaves the site when archive.org removes it, when its maker removes the
-tag, or when it is listed in holds.json. A search that omits a known film does
-not remove it; only the item's own metadata does.
+The open contest's entries are the items carrying its tag. Earlier years are the
+collections archive.org curated for them. A film leaves the site when archive.org
+removes it, when it leaves its contest's tag or collection, or when it is listed
+in holds.json. A search that omits a known film does not remove it; only the
+item's own metadata does.
+
+A normal run checks the open contest and films not seen before. --full rechecks
+earlier years too.
 """
 import argparse
+import fcntl
 import hashlib
 import html
 import json
@@ -27,7 +33,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COLLECTION = "public-domain-film-contest"
-TAG = "remix contest 2027"
+SITE = "https://remix-reel.subcult.tv"
+OPEN = 2027
+TAG = f"remix contest {OPEN}"
+# archive.org holds no entry collection for 2021 or 2022.
+PAST = [2026, 2025, 2024, 2023]
 SAFE_ID = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,200}$")
 # Smaller derivatives first: they start faster and are enough for a web player.
 FORMATS = ["h.264 720P", "h.264 IA", "h.264"]
@@ -54,6 +64,19 @@ def has_tag(metadata: dict) -> bool:
     return any(TAG == p.strip().lower() for s in parts for p in re.split(r"[;,]", s))
 
 
+def contest_collection(year: int) -> str:
+    return f"{year}-public-domain-day-film-contest"
+
+
+def contest_year(metadata: dict) -> int | None:
+    held = metadata.get("collection") or []
+    held = held if isinstance(held, list) else [held]
+    for year in (OPEN, *PAST):
+        if contest_collection(year) in held:
+            return year
+    return OPEN if has_tag(metadata) else None
+
+
 def number(value) -> float:
     try:
         return float(value)
@@ -76,20 +99,28 @@ def choose_file(files: list, bound: str | None = None) -> dict | None:
                                     number(f.get("size")), f["name"]))
 
 
-def frames(identifier: str, files: list, video: dict) -> list:
-    """archive.org's still frames for the chosen video, as {at, url, bytes}."""
+def frames(identifier: str, files: list, video: dict) -> dict:
+    """archive.org's still frames for the chosen video.
+
+    Their addresses differ only in the time, so {prefix, at} stands for
+    prefix_000001.jpg, prefix_000030.jpg and so on. The poster is the largest
+    file, which is the most detailed frame.
+    """
     roots = {video["name"], video.get("original")}
     stills = [f for f in files if f.get("format") == "Thumbnail"]
     own = [f for f in stills if f.get("original") in roots] or stills
-    out = []
+    groups = {}
     for f in own:
-        at = re.search(r"_(\d{6})\.jpg$", f["name"])
-        if at:
-            out.append({"at": int(at.group(1)), "bytes": int(number(f.get("size"))),
-                        "url": f"https://archive.org/download/{identifier}/{urllib.parse.quote(f['name'])}"})
+        match = re.fullmatch(r"(.+)_(\d{6})\.jpg", f["name"])
+        if match:
+            groups.setdefault(match.group(1), {})[int(match.group(2))] = number(f.get("size"))
+    if not groups:
+        return {"prefix": "", "at": [], "poster": None}
+    prefix, sizes = max(groups.items(), key=lambda g: len(g[1]))
     # Black frames from fades compress to a small fraction of the others.
-    floor = max((f["bytes"] for f in out), default=0) * 0.12
-    return sorted((f for f in out if f["bytes"] >= floor), key=lambda f: f["at"])
+    floor = max(sizes.values()) * 0.12
+    return {"prefix": f"https://archive.org/download/{identifier}/{urllib.parse.quote(prefix)}",
+            "at": sorted(at for at, size in sizes.items() if size >= floor), "poster": max(sizes, key=sizes.get)}
 
 
 def source_ids(identifier: str, description) -> list:
@@ -106,23 +137,21 @@ def describe(identifier: str, payload: dict, bound: str | None = None) -> tuple[
         return None, "removed from archive.org"
     if metadata.get("identifier") != identifier or metadata.get("mediatype") != "movies":
         return None, "not a video item"
-    if not has_tag(metadata):
-        return None, "contest tag removed"
+    year = contest_year(metadata)
+    if not year:
+        return None, "no longer in a contest"
     video = choose_file(payload.get("files", []), bound)
     if not video:
         return None, "no playable MP4"
-    stills = frames(identifier, payload["files"], video)
-    # The largest file is the most detailed frame.
-    poster = max(stills, key=lambda f: f["bytes"])["at"] if stills else None
     return {
+        "year": year,
         "title": text(metadata.get("title")) or identifier,
         "creator": text(metadata.get("creator")),
         "description": plain(metadata.get("description")),
         "date": text(metadata.get("addeddate"))[:10],
         "file": video["name"], "md5": video.get("md5", ""),
         "runtime": round(number(video["length"])),
-        "frames": [{"at": f["at"], "url": f["url"]} for f in stills],
-        "poster": poster,
+        "frames": frames(identifier, payload["files"], video),
         "license": text(metadata.get("licenseurl")),
         "sources": source_ids(identifier, metadata.get("description")),
     }, ""
@@ -214,44 +243,84 @@ def new_snapshot(known: dict, film: dict, raw: bytes) -> str:
     return digest
 
 
-def write_json(path: Path, value) -> None:
+def write_text(path: Path, value: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=1, sort_keys=True))
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(value)
     temporary.chmod(0o644)
     os.replace(temporary, path)
 
 
-def public_facts(state: dict) -> dict:
+def write_json(path: Path, value) -> None:
+    write_text(path, json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+
+
+def public_facts(state: dict, awards: dict) -> dict:
     """The browser-facing file. Uploader addresses never enter the film record."""
-    films = {}
+    films, linked = {}, set()
     for identifier, known in state["films"].items():
         if known.get("access") not in ("public", "private"):
             continue
         film = known["film"]
-        films[identifier] = {k: film[k] for k in ("title", "creator", "description", "runtime", "frames", "poster", "license")}
-        films[identifier]["sources"] = [{"id": s, **state["sources"].get(s, {})} for s in film["sources"]]
-    return films
+        films[identifier] = {k: film[k] for k in ("year", "title", "creator", "description", "date", "runtime", "frames", "license", "sources")}
+        linked.update(film["sources"])
+    winners = {}
+    for year, contest in awards.items():
+        winners[year] = contest["source"]
+        for rank, (identifier, award) in enumerate(contest["films"]):
+            if identifier in films:
+                films[identifier].update(award=award, rank=rank)
+    return {"films": films, "winners": winners, "sources": {s: state["sources"][s] for s in sorted(linked) if state["sources"].get(s)}}
 
 
-def look_up_sources(archive: Archive, state: dict) -> None:
+def clock(seconds: int) -> str:
+    return f"{seconds // 60}:{seconds % 60:02}"
+
+
+def head(identifier: str, film: dict) -> str:
+    """Link-preview tags for one film page; nginx puts them in the page."""
+    by = f" by {film['creator']}" if film["creator"] else ""
+    about = f"A {clock(film['runtime'])} film{by}, entered in the Internet Archive’s {film['year']} public domain film contest."
+    tags = [("property", "og:title", film["title"]), ("property", "og:description", about), ("property", "og:type", "video.other"),
+            ("property", "og:url", f"{SITE}/film/{identifier}"), ("property", "og:site_name", "Remix Reel"), ("name", "description", about)]
+    if film["frames"]["at"]:
+        tags += [("property", "og:image", f"{film['frames']['prefix']}_{film['frames']['poster']:06}.jpg"), ("name", "twitter:card", "summary_large_image")]
+    return (f"<title>{html.escape(film['title'])} | Remix Reel</title>\n<link rel=\"canonical\" href=\"{SITE}/film/{identifier}\">\n"
+            + "".join(f'<meta {kind}="{name}" content="{html.escape(value)}">\n' for kind, name, value in tags))
+
+
+def write_site_files(data: Path, facts: dict) -> None:
+    films = facts["films"]
+    write_json(data / "films.json", facts)
+    for identifier, film in films.items():
+        write_text(data / "head" / f"{identifier}.html", head(identifier, film))
+    for old in (data / "head").glob("*.html"):
+        if old.name.removesuffix(".html") not in films:
+            old.unlink()
+    pages = ["/", *(f"/{year}" for year in PAST), *(f"/film/{i}" for i in sorted(films))]
+    write_text(data / "sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+               + "".join(f"<url><loc>{SITE}{page}</loc></url>\n" for page in pages) + "</urlset>\n")
+
+
+def look_up_sources(archive: Archive, state: dict, retry: bool) -> None:
+    """Titles of linked works. One that archive.org does not list is kept as {}."""
     wanted = {s for known in state["films"].values() for s in known.get("film", {}).get("sources", [])}
-    missing = sorted(wanted - state["sources"].keys())
+    missing = sorted(s for s in wanted if s not in state["sources"] or retry and not state["sources"][s])
     for start in range(0, len(missing), 40):
         batch = missing[start:start + 40]
         query = "identifier:(" + " OR ".join(f'"{i}"' for i in batch) + ")"
+        found = {}
         for doc in archive.search(query, ["identifier", "title", "date", "year"], len(batch)):
-            entry = {"title": text(doc.get("title"))}
+            found[doc["identifier"]] = entry = {"title": text(doc.get("title"))}
             year = re.match(r"\d{4}", text(doc.get("date")) or text(doc.get("year")))
             if year:
                 entry["year"] = year.group()
-            state["sources"][doc["identifier"]] = entry
+        state["sources"].update({i: found.get(i, {}) for i in batch})
 
 
 def engine(steps: list, runtime: Path, notes: str) -> list:
     (runtime / "inputs/plan.tsv").write_text("".join("\t".join(s) + "\n" for s in steps))
-    command = ["docker", "compose", "--env-file", str(ROOT / "deploy/archive-core.env"), "-f", str(ROOT / "deploy/compose.yml"),
-               "run", "--rm", "-T", "-e", "REVIEW_NOTES", "-v", f"{ROOT / 'scripts/apply.sh'}:/apply.sh:ro",
+    command = [str(ROOT / "scripts/compose.sh"), "run", "--rm", "-T", "-e", "REVIEW_NOTES", "-v", f"{ROOT / 'scripts/apply.sh'}:/apply.sh:ro",
                "--entrypoint", "sh", "operator", "/apply.sh", "/inputs/plan.tsv"]
     done = subprocess.run(command, stdout=subprocess.PIPE, text=True, env={**os.environ, "REVIEW_NOTES": notes})
     results = [tuple(line.split("\t")) for line in done.stdout.splitlines() if line.count("\t") == 2]
@@ -265,10 +334,16 @@ def main() -> int:
     parser.add_argument("--runtime", type=Path, default=ROOT / "runtime")
     parser.add_argument("--notes", required=True, help="who authorized this review, recorded with every decision")
     parser.add_argument("--public", action="store_true", help="approve films for a public engine; needs the owner's decision")
+    parser.add_argument("--full", action="store_true", help="recheck every film of earlier years, not only new ones")
     parser.add_argument("--delay", type=float, default=1.0, help="seconds between archive.org requests")
     args = parser.parse_args()
     inputs, state_path = args.runtime / "inputs", args.runtime / "state.json"
     inputs.mkdir(parents=True, exist_ok=True)
+    lock = (args.runtime / "lock").open("w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit("another sync is running")
     for old in inputs.iterdir():
         old.unlink()
     state = json.loads(state_path.read_text()) if state_path.exists() else {"films": {}, "sources": {}}
@@ -276,7 +351,8 @@ def main() -> int:
         sys.exit("this catalog is public; pass --public, or the run would withdraw every film from the public engine")
     holds = json.loads((ROOT / "holds.json").read_text())
     archive = Archive(args.delay)
-    found = [d["identifier"] for d in archive.search(f'subject:"{TAG}" AND mediatype:movies', ["identifier"], 5000)]
+    contests = " OR ".join(f'collection:"{contest_collection(y)}"' for y in (OPEN, *PAST))
+    found = [d["identifier"] for d in archive.search(f'(subject:"{TAG}" OR {contests}) AND mediatype:movies', ["identifier"], 5000)]
 
     steps, current, problems = [], {}, []
     for identifier in sorted({*found, *state["films"]}):
@@ -285,6 +361,8 @@ def main() -> int:
             continue
         known = state["films"].get(identifier, {})
         film, reason, snapshot = None, holds.get(identifier, ""), known.get("snapshot", "")
+        if not args.full and not reason and known.get("access") in ("public", "private") and known["film"].get("year", OPEN) != OPEN:
+            continue
         if not reason:
             try:
                 raw = archive.get(f"/metadata/{identifier}")
@@ -312,15 +390,16 @@ def main() -> int:
     for used in inputs.iterdir():
         used.unlink()  # Source responses include uploader addresses; the engine keeps its own copy.
     try:
-        look_up_sources(archive, state)
+        look_up_sources(archive, state, args.full)
     except (urllib.error.URLError, TimeoutError, ValueError) as error:
         problems.append(f"source titles unavailable ({error}); the site shows identifiers until the next run")
     write_json(state_path, state)
-    films = public_facts(state)
-    write_json(args.runtime / "data/films.json", {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "films": films})
+    facts = {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             **public_facts(state, json.loads((ROOT / "awards.json").read_text()))}
+    write_site_files(args.runtime / "data", facts)
     for problem in problems:
         print(problem, file=sys.stderr)
-    print(f"{len(found)} tagged on archive.org, {len(films)} shown, {len(steps)} engine steps, {failed} failed")
+    print(f"{len(found)} entries on archive.org, {len(facts['films'])} shown, {len(steps)} engine steps, {failed} failed")
     return 1 if failed else 0
 
 

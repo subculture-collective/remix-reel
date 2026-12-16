@@ -1,0 +1,12 @@
+# Installed in /etc/systemd/system on Almaz.
+[Unit]
+Description=Remix Reel: deploy main and sync contest entries from archive.org
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=onnwee
+WorkingDirectory=/srv/apps/remix-reel
+TimeoutStartSec=90min
+ExecStart=/srv/apps/remix-reel/scripts/update.sh

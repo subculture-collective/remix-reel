@@ -43,14 +43,25 @@ class Describe(unittest.TestCase):
         self.assertEqual(reason, "")
         self.assertNotIn("maker@example.com", json.dumps(film))
         self.assertEqual(film["file"], "a.ia.mp4")
-        self.assertEqual([f["at"] for f in film["frames"]], [1, 30])
-        self.assertEqual(film["poster"], 30)
-        self.assertIn("a%20b_000030.jpg", film["frames"][1]["url"])
+        self.assertEqual(film["year"], 2027)
+        self.assertEqual(film["frames"], {"prefix": "https://archive.org/download/film/film.thumbs/a%20b", "at": [1, 30], "poster": 30})
+
+    def test_frames_come_from_one_video(self):
+        stills = [{"name": f"t/{n}_{at:06}.jpg", "format": "Thumbnail", "size": "9"} for n, at in (("a", 1), ("b", 1), ("b", 30))]
+        self.assertEqual(sync.frames("film", stills, mp4("c.mp4"))["at"], [1, 30])
+        self.assertEqual(sync.frames("film", [], mp4("c.mp4"))["at"], [])
+
+    def test_contest_year(self):
+        held = {"collection": ["2025-public-domain-day-film-contest", "opensource_movies"]}
+        self.assertEqual(sync.contest_year(held), 2025)
+        self.assertEqual(sync.contest_year({**held, "subject": "remix contest 2027"}), 2025)
+        self.assertEqual(sync.contest_year({"collection": "opensource_movies", "subject": "remix contest 2027"}), 2027)
+        self.assertIsNone(sync.contest_year({"subject": "remix contest 2026"}))
 
     def test_reasons_a_film_is_not_shown(self):
         self.assertEqual(sync.describe("film", {}), (None, "removed from archive.org"))
         self.assertEqual(sync.describe("film", {**payload(), "is_dark": True})[1], "removed from archive.org")
-        self.assertEqual(sync.describe("film", payload(subject="cats"))[1], "contest tag removed")
+        self.assertEqual(sync.describe("film", payload(subject="cats"))[1], "no longer in a contest")
         self.assertEqual(sync.describe("film", payload(mediatype="audio"))[1], "not a video item")
 
     def test_tag_inside_a_list_or_joined_string(self):
@@ -122,11 +133,27 @@ class Plan(unittest.TestCase):
         sync.record(known, "catalog", self.film, "a" * 64, False)
         self.assertEqual(self.run_plan(self.film, "a" * 64, known)[0], ["review"])
         state = {"films": {"film": known}, "sources": {}}
-        self.assertEqual(sync.public_facts(state), {})
+        self.assertEqual(sync.public_facts(state, {})["films"], {})
         sync.record(known, "review", self.film, "a" * 64, False)
-        self.assertIn("film", sync.public_facts(state))
+        self.assertIn("film", sync.public_facts(state, {})["films"])
         sync.record(known, "withdraw", None, "a" * 64, False)
-        self.assertEqual(sync.public_facts(state), {})
+        self.assertEqual(sync.public_facts(state, {})["films"], {})
+
+    def test_awards_sources_and_previews(self):
+        film = {**self.film, "title": 'A "<b>" Film', "sources": ["known", "gone"]}
+        state = {"films": {"film": {"film": film, "access": "public"}}, "sources": {"known": {"title": "T"}, "gone": {}, "unused": {"title": "U"}}}
+        facts = sync.public_facts(state, {"2026": {"source": "https://x", "films": [["other", "First place"], ["film", "Finalist"]]}})
+        self.assertEqual((facts["films"]["film"]["award"], facts["films"]["film"]["rank"]), ("Finalist", 1))
+        self.assertEqual(facts["sources"], {"known": {"title": "T"}})
+        tags = sync.head("film", film)
+        self.assertNotIn("<b>", tags)
+        self.assertIn("a%20b_000030.jpg", tags)
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            sync.write_text(data / "head/withdrawn.html", "x")
+            sync.write_site_files(data, facts)
+            self.assertEqual([p.name for p in (data / "head").iterdir()], ["film.html"])
+            self.assertIn("/film/film</loc>", (data / "sitemap.xml").read_text())
 
 
 if __name__ == "__main__":

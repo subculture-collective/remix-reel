@@ -1,5 +1,5 @@
 # Remix Reel: its own database, the pinned archive engine and the frontend.
-# Run from the repository root with --env-file deploy/archive-core.env.
+# Run it through scripts/compose.sh.
 name: remix-reel
 services:
   db:
@@ -26,17 +26,16 @@ services:
     environment:
       DATABASE_URL_FILE: /run/secrets/database-url
       VHNESS_COLLECTIONS: public-domain-film-contest
-      # 1 serves only films approved with sync.py --public.
-      ARKHIV_PUBLIC: ${ARKHIV_PUBLIC:-0}
+      ARKHIV_PUBLIC: "0"
     volumes:
-      - ../runtime/secrets/database-url:/run/secrets/database-url:ro
+      - ../runtime/secrets/reader-database-url:/run/secrets/database-url:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     tmpfs: [/tmp:size=16m]
     mem_limit: 512m
   web:
-    image: ${REMIX_REEL_WEB_IMAGE:-remix-reel-web:local}
+    image: remix-reel-web:local
     build:
       context: ..
       dockerfile: deploy/frontend.Dockerfile
@@ -51,7 +50,7 @@ services:
     security_opt: [no-new-privileges:true]
     tmpfs: [/tmp:size=16m]
     mem_limit: 128m
-  # Migrations and catalog reviews; never serves.
+  # Migrations and catalog reviews, with the owner role; never serves.
   operator:
     profiles: [operator]
     image: ${ARCHIVE_ENGINE_IMAGE:?Load deploy/archive-core.env}
@@ -60,6 +59,8 @@ services:
     environment:
       DATABASE_URL_FILE: /run/secrets/database-url
       VHNESS_COLLECTIONS: public-domain-film-contest
+      # migrate grants this read-only serving role SELECT on new tables.
+      ARKHIV_READER_ROLE: remix_reel_reader
     volumes:
       - ../runtime/secrets/database-url:/run/secrets/database-url:ro
       - ../runtime/inputs:/inputs:ro

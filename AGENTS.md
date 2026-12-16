@@ -23,9 +23,10 @@ The brand pack is `studio/brands/remix-reel/` in `subcult-tv` (private). Change 
 mark, year colors or share card there first, then copy `product/favicon-16.svg`
 (as `favicon.svg`), `product/favicon.ico`, `product/icon-180.png` (as
 `apple-touch-icon.png`) and `social/og.png` (as `card.png`) into `web/public/`.
+Raise their `?v=` in `web/index.html`, because Cloudflare and social sites keep old copies.
 A new contest year needs a color in the pack and a `[data-year]` rule in
 `web/src/styles.css`. Colors go on the page, never over a film's frames.
 
 `web/src/Footer.tsx` holds the SUBCULT, support and social links. Ask for support
 once, at the end of a list, and say that the money goes to SUBCULT. Do not ask on
-error pages. Never put an email address in the HTML; Cloudflare rewrites it.
+error pages.

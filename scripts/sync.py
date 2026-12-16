@@ -308,8 +308,9 @@ def look_up_sources(archive: Archive, state: dict, retry: bool) -> None:
     """Titles of linked works. One that archive.org does not list is kept as {}."""
     wanted = {s for known in state["films"].values() for s in known.get("film", {}).get("sources", [])}
     missing = sorted(s for s in wanted if s not in state["sources"] or retry and not state["sources"][s])
-    for start in range(0, len(missing), 40):
-        batch = missing[start:start + 40]
+    # archive.org refuses long queries; 40 identifiers of 78 rpm records were too many.
+    for start in range(0, len(missing), 20):
+        batch = missing[start:start + 20]
         query = "identifier:(" + " OR ".join(f'"{i}"' for i in batch) + ")"
         found = {}
         for doc in archive.search(query, ["identifier", "title", "date", "year"], len(batch)):

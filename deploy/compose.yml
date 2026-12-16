@@ -1,0 +1,71 @@
+# Remix Reel: its own database, the pinned archive engine and the frontend.
+# Run from the repository root with --env-file deploy/archive-core.env.
+name: remix-reel
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: arkhiv
+      POSTGRES_DB: arkhiv
+      POSTGRES_PASSWORD_FILE: /run/secrets/database-password
+    volumes:
+      - ../runtime/secrets/database-password:/run/secrets/database-password:ro
+      - database:/var/lib/postgresql/data
+    mem_limit: 512m
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U arkhiv -d arkhiv]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  core:
+    image: ${ARCHIVE_ENGINE_IMAGE:?Load deploy/archive-core.env}
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database-url
+      VHNESS_COLLECTIONS: public-domain-film-contest
+      # 1 serves only films approved with sync.py --public.
+      ARKHIV_PUBLIC: ${ARKHIV_PUBLIC:-0}
+    volumes:
+      - ../runtime/secrets/database-url:/run/secrets/database-url:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp:size=16m]
+    mem_limit: 512m
+  web:
+    image: ${REMIX_REEL_WEB_IMAGE:-remix-reel-web:local}
+    build:
+      context: ..
+      dockerfile: deploy/frontend.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      core: {condition: service_healthy}
+    ports: ["127.0.0.1:${WEB_PORT:-5190}:8080"]
+    volumes:
+      - ../runtime/data:/usr/share/nginx/data:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp:size=16m]
+    mem_limit: 128m
+  # Migrations and catalog reviews; never serves.
+  operator:
+    profiles: [operator]
+    image: ${ARCHIVE_ENGINE_IMAGE:?Load deploy/archive-core.env}
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database-url
+      VHNESS_COLLECTIONS: public-domain-film-contest
+    volumes:
+      - ../runtime/secrets/database-url:/run/secrets/database-url:ro
+      - ../runtime/inputs:/inputs:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp:size=16m]
+volumes:
+  database:

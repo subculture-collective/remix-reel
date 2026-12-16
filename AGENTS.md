@@ -23,6 +23,7 @@ The brand pack is `studio/brands/remix-reel/` in `subcult-tv` (private). Change 
 mark, year colors or share card there first, then copy `product/favicon-16.svg`
 (as `favicon.svg`), `product/favicon.ico`, `product/icon-180.png` (as
 `apple-touch-icon.png`) and `social/og.png` (as `card.png`) into `web/public/`.
+The rings in `web/src/rings/` are copies of `product/rings/`.
 Raise their `?v=` in `web/index.html`, because Cloudflare and social sites keep old copies.
 A new contest year needs a color in the pack and a `[data-year]` rule in
 `web/src/styles.css`. Colors go on the page, never over a film's frames.

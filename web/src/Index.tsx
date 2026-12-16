@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clock, CONTEST_URL, contestOpen, filmPath, frameURL, LENGTHS, LICENSES, listFilms, narrowed, OPEN_YEAR, PAST_YEARS, SORTS, strip, usualSort, viewPath, type Catalog, type Film, type View } from './films';
+import Footer, { Support, Wordmark } from './Footer';
 import { go, Link } from './Link';
 
 const hideBroken = (event: { currentTarget: HTMLImageElement }) => { event.currentTarget.hidden = true; };
@@ -9,7 +10,7 @@ function Row({ film, showYear }: { film: Film; showYear: boolean }) {
     <div className="film-label">
       <h2><Link href={filmPath(film.id)}>{film.title}</Link></h2>
       <p>{film.creator || 'Maker not named'}</p>
-      <p className="runtime">{clock(film.runtime)}{showYear && `, ${film.year} contest`}</p>
+      <p className="runtime">{clock(film.runtime)}{showYear && <span className="year-tag" data-year={film.year}>{film.year}</span>}</p>
       {film.award && <p className="award">{film.award}</p>}
     </div>
     <div className="strip" style={{ '--frames': Math.min(7, film.frames.at.length) || 7 } as CSSProperties}>
@@ -27,7 +28,7 @@ function PastYear({ catalog, year }: { catalog: Catalog; year: number }) {
   const films = listFilms(catalog, { year, query: '', awards: false });
   const first = films.find(film => film.rank === 0);
   if (!films.length) return null;
-  return <li className="film past-year">
+  return <li className="film past-year" data-year={year}>
     <div className="film-label">
       <h3><Link href={`/${year}`}>{year}</Link></h3>
       <p>{films.length} films</p>
@@ -78,7 +79,7 @@ export default function Index({ catalog, view }: { catalog: Catalog; view: View 
 
   return <main className="table">
     <header>
-      {year === OPEN_YEAR ? <h1>Remix Reel</h1> : <div><Link className="wordmark" href="/">Remix Reel</Link><h1>{year ?? 'All years'}</h1></div>}
+      {year === OPEN_YEAR ? <h1><Wordmark /></h1> : <div><Link className="wordmark" href="/"><Wordmark /></Link><h1>{year ?? 'All years'}</h1></div>}
       <div className="intro">
         {year === OPEN_YEAR ? <>
           <p>New short films cut from old ones, entered in the Internet Archive’s {OPEN_YEAR} Public Domain Film Contest. The contest asks for at least one source from 1931; everything else must be in the public domain too.</p>
@@ -90,7 +91,7 @@ export default function Index({ catalog, view }: { catalog: Catalog; view: View 
       </div>
     </header>
     <nav className="years" aria-label="Contest years">
-      {[OPEN_YEAR, ...PAST_YEARS].map(each => <Link key={each} href={viewPath({ year: each })} aria-current={each === year ? 'page' : undefined}>{each}</Link>)}
+      {[OPEN_YEAR, ...PAST_YEARS].map(each => <Link key={each} href={viewPath({ year: each })} data-year={each} aria-current={each === year ? 'page' : undefined}>{each}</Link>)}
       <Link href="/all" aria-current={year ? undefined : 'page'}>All years</Link>
     </nav>
     <div className="tools">
@@ -114,9 +115,7 @@ export default function Index({ catalog, view }: { catalog: Catalog; view: View 
       <h2>Previous years</h2>
       <ol>{PAST_YEARS.map(each => <PastYear key={each} catalog={catalog} year={each} />)}</ol>
     </section>}
-    <footer>
-      <p>An independent showcase, not run or endorsed by the Internet Archive. Films stream from archive.org and belong to their makers. A film leaves this site when its maker removes it from archive.org, or removes its contest tag. Earlier years list the entries archive.org collected.</p>
-      <p>Made by <a href="https://subcult.tv">SUBCULT</a>. <a href="https://subcult.tv/contact">Contact</a></p>
-    </footer>
+    <Support />
+    <Footer />
   </main>;
 }

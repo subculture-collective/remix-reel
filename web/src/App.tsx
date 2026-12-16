@@ -46,6 +46,14 @@ export default function App() {
   const heading = film ? film.title : route.film ? 'Film not found' : route.view.year === OPEN_YEAR ? '' : route.view.year ? `${route.view.year} contest` : 'All years';
   useEffect(() => { if (catalog) document.title = heading ? `${heading} | Remix Reel` : 'Remix Reel'; }, [catalog, heading]);
 
+  // The contest year colors the table, so the page ground and the browser's own bar follow it.
+  const year = route.film ? undefined : route.view.year ?? 'all';
+  useEffect(() => {
+    if (year) document.documentElement.dataset.year = String(year);
+    else delete document.documentElement.dataset.year;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue(route.film ? '--dark' : '--table').trim());
+  }, [year, route.film]);
+
   if (error) return <main className="notice"><h1>Remix Reel</h1><p role="alert">{error}</p><button onClick={() => location.reload()}>Try again</button></main>;
   if (!catalog) return <main className="notice"><h1>Remix Reel</h1><p role="status">Loading the films…</p></main>;
   if (!route.film) return <Index catalog={catalog} view={route.view} />;

@@ -11,7 +11,7 @@ December 15, 2026.
 | Credentials | `runtime/secrets/` (owner role for `operator`, read-only role for `core`) |
 | Edge | `deploy/remix-reel.Caddyfile`, installed in Almaz's Caddy `sites/`; Cloudflare sends `*.subcult.tv` there |
 | Job | `remix-reel-update.timer`, hourly, runs `scripts/update.sh` |
-| Repository access | read-only deploy key `~/.ssh/remix-reel-deploy` |
+| Repository access | HTTPS with the GitHub login already configured for git on Almaz (the organization does not allow deploy keys) |
 
 ## The hourly job
 

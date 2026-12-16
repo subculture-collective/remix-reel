@@ -8,8 +8,8 @@ const Links = ({ name, links }: { name: string; links: [string, string][] }) => 
   <ul>{links.map(([label, url]) => <li key={url}><a href={url}>{label}</a></li>)}</ul>
 </nav>;
 
-/** The wordmark, with the grease-pencil ring round the X. */
-export const Wordmark = () => <>Remi<span className="ringed">x</span> Reel</>;
+/** The name with a grease-pencil ring round it. */
+export const Wordmark = () => <span className="ringed">Remix Reel</span>;
 
 /** The one place the site asks for money. It must say where the money goes. */
 export function Support() {

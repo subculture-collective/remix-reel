@@ -1,7 +1,5 @@
 # Almaz edge site for Remix Reel (Cloudflare terminates TLS).
 http://remix-reel.subcult.tv {
-  import rybbit_tracker
-  import rybbit_pages remix-reel-web:8080
   reverse_proxy remix-reel-web:8080
   header {
     X-Content-Type-Options nosniff

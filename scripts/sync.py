@@ -164,7 +164,7 @@ class Archive:
 
     def get(self, path: str) -> bytes:
         time.sleep(self.delay)
-        request = urllib.request.Request("https://archive.org" + path, headers={"User-Agent": "archive-metadata-sync/1.0"})
+        request = urllib.request.Request("https://archive.org" + path, headers={"User-Agent": "RemixReel/1.0 (metadata sync; +https://remix-reel.subcult.tv)"})
         with urllib.request.urlopen(request, timeout=60) as response:
             return response.read()
 

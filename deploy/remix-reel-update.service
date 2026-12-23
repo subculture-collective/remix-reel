@@ -1,4 +1,4 @@
-# Installed in /etc/systemd/system on Almaz.
+# Installed in /etc/systemd/system on the production server.
 [Unit]
 Description=Remix Reel: deploy main and sync contest entries from archive.org
 After=network-online.target docker.service

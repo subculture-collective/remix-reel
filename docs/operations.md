@@ -1,6 +1,6 @@
 # Operations
 
-The public site runs on Almaz from a checkout of `main` at `/srv/apps/remix-reel`.
+The public site runs on the production server from a checkout of `main` at `/srv/apps/remix-reel`.
 The owner authorized it, including automatic listing of new entries, on
 December 15, 2026.
 
@@ -9,9 +9,9 @@ December 15, 2026.
 | Compose project | `remix-reel`; `scripts/compose.sh` adds `deploy/compose.public.yml` because `runtime/public` exists |
 | Networks | internal `10.254.90.0/24`; only `web` joins the shared `projects` network, as `remix-reel-web` |
 | Credentials | `runtime/secrets/` (owner role for `operator`, read-only role for `core`) |
-| Edge | `deploy/remix-reel.Caddyfile`, installed in Almaz's Caddy `sites/`; Cloudflare sends `*.subcult.tv` there |
+| Edge | `deploy/remix-reel.Caddyfile`, installed in the production server's Caddy `sites/`; Cloudflare sends `*.subcult.tv` there |
 | Job | `remix-reel-update.timer`, hourly, runs `scripts/update.sh` |
-| Repository access | HTTPS with the GitHub login already configured for git on Almaz (the organization does not allow deploy keys) |
+| Repository access | HTTPS with the GitHub login already configured for git on the production server (the organization does not allow deploy keys) |
 
 ## The hourly job
 
@@ -51,5 +51,5 @@ Caddy, then `sudo systemctl disable --now remix-reel-update.timer` and
 ## Backups
 
 `runtime/backups/` keeps 14 days of database dumps with the matching `state.json`.
-The dumps stay on Almaz. Everything in them can be rebuilt with `setup.sh` and
+The dumps stay on the production server. Everything in them can be rebuilt with `setup.sh` and
 `sync.py`, except the dates and notes of past reviews.

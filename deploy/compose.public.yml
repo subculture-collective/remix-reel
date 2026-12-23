@@ -1,4 +1,4 @@
-# Public deployment on Almaz. scripts/compose.sh adds this when runtime/public exists.
+# Public deployment on the production server. scripts/compose.sh adds this when runtime/public exists.
 services:
   core:
     environment:

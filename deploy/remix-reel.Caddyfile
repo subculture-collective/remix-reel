@@ -1,4 +1,4 @@
-# Almaz edge site for Remix Reel (Cloudflare terminates TLS).
+# Edge site for Remix Reel on the production server (Cloudflare terminates TLS).
 http://remix-reel.subcult.tv {
   reverse_proxy remix-reel-web:8080
   header {

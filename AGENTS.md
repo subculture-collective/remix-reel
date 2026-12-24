@@ -29,5 +29,5 @@ A new contest year needs a color in the pack and a `[data-year]` rule in
 `web/src/styles.css`. Colors go on the page, never over a film's frames.
 
 `web/src/Footer.tsx` holds the SUBCULT, support and social links. Ask for support
-once, at the end of a list, link to Patreon, and say that the money goes to SUBCULT. Do not ask on
-error pages.
+once, at the end of a list, link to the Internet Archive’s donation page and to Patreon, and say
+where each gift goes. Do not ask on error pages.

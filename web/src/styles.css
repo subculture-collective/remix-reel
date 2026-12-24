@@ -119,7 +119,8 @@ h1 .ringed { margin-bottom: .08em; }
 a.year-tag { padding: .6rem .7rem; font-weight: 600; }
 a.year-tag:hover { text-decoration: underline; }
 
-.support { display: grid; justify-items: start; gap: .75rem; margin-top: 3rem; max-width: 42rem; }
+.support { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 2.5rem clamp(2rem, 5vw, 5rem); margin-top: 3rem; }
+.support div { display: grid; justify-items: start; align-content: start; gap: .75rem; max-width: 42rem; }
 .past + .support { margin-top: 2.5rem; }
 .support h2 { font: 400 clamp(2.25rem, 5vw, 3.25rem)/1 var(--title); }
 .button { display: inline-grid; align-items: center; text-decoration: none; }

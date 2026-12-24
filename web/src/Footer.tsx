@@ -11,12 +11,19 @@ const Links = ({ name, links }: { name: string; links: [string, string][] }) => 
 /** The name with a grease-pencil ring round it. */
 export const Wordmark = () => <span className="ringed">Remix Reel</span>;
 
-/** The one place the site asks for money. It must say where the money goes. */
+/** The one place the site asks for money. It must say where each gift goes. */
 export function Support() {
   return <section className="support">
-    <h2>Remix Reel is made by SUBCULT</h2>
-    <p>We’re a small studio, and we pay for the server and the time. If you’d like to help with that, support goes to SUBCULT. It doesn’t go to the filmmakers, the contest or the Internet Archive, and it doesn’t affect which films are here.</p>
-    <a className="button" href="https://www.patreon.com/subcult">Support SUBCULT on Patreon</a>
+    <div>
+      <h2>Remix Reel is made by SUBCULT</h2>
+      <p>We’re a small studio, and we pay for the server and the time. If you’d like to help with that, support goes to SUBCULT. It doesn’t go to the filmmakers, the contest or the Internet Archive, and it doesn’t affect which films are here.</p>
+      <a className="button" href="https://www.patreon.com/subcult">Support SUBCULT on Patreon</a>
+    </div>
+    <div>
+      <h2>The Internet Archive holds the films</h2>
+      <p>It’s a nonprofit library that relies on donations, and every film here streams from it. If you enjoy them, please consider giving to the Internet Archive. Your money goes straight there, and SUBCULT gets none of it.</p>
+      <a className="button" href="https://archive.org/donate/">Donate to the Internet Archive</a>
+    </div>
   </section>;
 }
 
